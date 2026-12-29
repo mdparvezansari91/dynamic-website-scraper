@@ -19,7 +19,7 @@ export default function DxbPage() {
   const json = useMemo(() => result ? JSON.stringify({
     source: result.source, title: result.title, pagesRead: result.pagesRead,
     totalRows: result.totalRows, columns: result.columns,
-    rows: result.rows.map(values => Object.fromEntries(result.columns.map((column, index) => [column || "column_" + (index + 1), values[index] || ""])))
+    rows: (Array.isArray(result.rows) ? result.rows : []).map(values => Object.fromEntries((Array.isArray(result.columns) ? result.columns : []).map((column, index) => [column || "column_" + (index + 1), values?.[index] || ""])))
   }, null, 2) : "", [result]);
 
   async function extract() {
@@ -28,7 +28,7 @@ export default function DxbPage() {
       const response = await fetch("/api/dxb", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, maxPages: Number(maxPages) }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "DXB extraction failed.");
-      setResult(data);
+      setResult({ ...data, columns: Array.isArray(data.columns) ? data.columns : [], rows: Array.isArray(data.rows) ? data.rows : [], pagesRead: Number(data.pagesRead) || 0, totalRows: Number(data.totalRows) || (Array.isArray(data.rows) ? data.rows.length : 0) });
     } catch (e) { setError(e instanceof Error ? e.message : "Unexpected error."); }
     finally { setBusy(false); }
   }
@@ -75,7 +75,7 @@ export default function DxbPage() {
           <div className="bar"><span className="pill">{result.truncated ? "PAGE LIMIT REACHED" : "EXTRACTION COMPLETE"}</span><div className="dxb-actions"><button className="smallbtn" onClick={copyJson}><Copy size={12}/> {copied ? "Copied" : "Copy JSON"}</button><button className="smallbtn" onClick={downloadJson}><Download size={12}/> JSON</button><button className="smallbtn" onClick={downloadCsv}><FileSpreadsheet size={12}/> CSV</button></div></div>
           <p className="hint">{result.title} · {result.pagesRead} pages · {result.totalRows} unique rows</p>
           {result.truncated && <p className="dxb-warning">The selected page limit was reached. Increase the limit and run again to collect more pages.</p>}
-          <div className="dxb-table-wrap"><table className="dxb-table"><thead><tr>{result.columns.map((column, i) => <th key={i}>{column || "Column " + (i + 1)}</th>)}</tr></thead><tbody>{result.rows.slice(0, 100).map((row, i) => <tr key={i}>{result.columns.map((_, j) => <td key={j}>{row[j] || "—"}</td>)}</tr>)}</tbody></table></div>
+          <div className="dxb-table-wrap"><table className="dxb-table"><thead><tr>{(Array.isArray(result.columns) ? result.columns : []).map((column, i) => <th key={i}>{column || "Column " + (i + 1)}</th>)}</tr></thead><tbody>{(Array.isArray(result.rows) ? result.rows : []).slice(0, 100).map((row, i) => <tr key={i}>{(Array.isArray(result.columns) ? result.columns : []).map((_, j) => <td key={j}>{row?.[j] || "—"}</td>)}</tr>)}</tbody></table></div>
           {result.rows.length > 100 && <p className="hint">Previewing first 100 rows. All {result.totalRows} rows are included in the downloads.</p>}
         </> : <div className="empty"><div><Table2 size={36} color="var(--accent)"/><h3>Waiting for a DXB report</h3><p>Paste a report URL or use the default valuation report, choose a page limit, and start extraction.</p></div></div>}
       </div>
