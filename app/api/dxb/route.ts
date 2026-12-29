@@ -131,14 +131,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "No report rows were found. Check that the URL opens a DXB Interact report with a visible results table.", details: { stopReason: extracted.stopReason, title: extracted.title } }, { status: 422 });
     }
 
+    const rows: string[][] = extracted.rows.map((row: unknown) => Array.isArray(row) ? row.map((cell: unknown) => String(cell ?? "")) : []);
+    const suppliedColumns = Array.isArray(extracted.columns) ? extracted.columns.map((column: unknown) => String(column ?? "")) : [];
+    const columnCount = Math.max(suppliedColumns.length, ...rows.map(row => row.length), 0);
+    const columns = suppliedColumns.length
+      ? Array.from({ length: columnCount }, (_, index) => suppliedColumns[index] || ("Column " + (index + 1)))
+      : Array.from({ length: columnCount }, (_, index) => "Column " + (index + 1));
+
     return NextResponse.json({
       source: parsed.toString(),
-      title: extracted.title,
-      columns: extracted.columns,
-      rows: extracted.rows,
-      pagesRead: extracted.pagesRead,
-      totalRows: extracted.totalRows,
-      stopReason: extracted.stopReason,
+      title: typeof extracted.title === "string" ? extracted.title : "DXB Interact report",
+      columns,
+      rows,
+      pagesRead: Number(extracted.pagesRead) || 1,
+      totalRows: rows.length,
+      stopReason: extracted.stopReason || "unknown",
       truncated: extracted.stopReason === "page_limit",
     });
   } catch (error) {
