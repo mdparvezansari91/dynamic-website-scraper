@@ -49,7 +49,12 @@ export async function POST(req: NextRequest) {
     });
     const initial = await initialResponse.json();
     if (!initialResponse.ok || initial.success === false) {
-      return NextResponse.json({ error: errorMessage(initial, "Could not open the DXB Interact report.") }, { status: initialResponse.status || 502 });
+      const limited = initialResponse.status === 429;
+      const retryAfter = initialResponse.headers.get("retry-after") || "30";
+      return NextResponse.json(
+        { error: limited ? "Firecrawl is rate-limiting new browser sessions. Wait " + retryAfter + " seconds, then try again. Avoid starting multiple extractions at once." : errorMessage(initial, "Could not open the DXB Interact report.") },
+        { status: initialResponse.status || 502, headers: limited ? { "Retry-After": retryAfter } : undefined }
+      );
     }
 
     const scrapeId = initial.data?.metadata?.scrapeId || initial.metadata?.scrapeId || initial.scrapeId;
@@ -112,7 +117,12 @@ export async function POST(req: NextRequest) {
     // Release the Firecrawl browser session after its output has been captured.
     try { await fetch(FIRECRAWL + "/v2/scrape/" + encodeURIComponent(scrapeId) + "/interact", { method: "DELETE", headers: { Authorization: "Bearer " + key } }); } catch { /* best-effort cleanup */ }
     if (!interactionResponse.ok || interaction.success === false) {
-      return NextResponse.json({ error: errorMessage(interaction, "DXB browser extraction failed."), scrapeId }, { status: interactionResponse.status || 502 });
+      const limited = interactionResponse.status === 429;
+      const retryAfter = interactionResponse.headers.get("retry-after") || "30";
+      return NextResponse.json(
+        { error: limited ? "Firecrawl has reached its browser-interaction rate limit. Wait " + retryAfter + " seconds before retrying." : errorMessage(interaction, "DXB browser extraction failed."), scrapeId },
+        { status: interactionResponse.status || 502, headers: limited ? { "Retry-After": retryAfter } : undefined }
+      );
     }
 
     const stdout = interaction.data?.stdout || interaction.stdout || interaction.data?.output || interaction.output || interaction.data?.result || interaction.result || "";
