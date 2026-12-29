@@ -109,6 +109,8 @@ export async function POST(req: NextRequest) {
       signal: AbortSignal.timeout(255_000),
     });
     const interaction = await interactionResponse.json();
+    // Release the Firecrawl browser session after its output has been captured.
+    try { await fetch(FIRECRAWL + "/v2/scrape/" + encodeURIComponent(scrapeId) + "/interact", { method: "DELETE", headers: { Authorization: "Bearer " + key } }); } catch { /* best-effort cleanup */ }
     if (!interactionResponse.ok || interaction.success === false) {
       return NextResponse.json({ error: errorMessage(interaction, "DXB browser extraction failed."), scrapeId }, { status: interactionResponse.status || 502 });
     }
