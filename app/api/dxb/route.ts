@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
         waitFor: 5000,
         maxAge: 0,
       }),
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(45_000),
     });
     const initial = await initialResponse.json();
     if (!initialResponse.ok || initial.success === false) {
@@ -105,8 +105,8 @@ export async function POST(req: NextRequest) {
     const interactionResponse = await fetch(FIRECRAWL + "/v2/scrape/" + encodeURIComponent(scrapeId) + "/interact", {
       method: "POST",
       headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-      body: JSON.stringify({ code: browserCode, language: "node", timeout: 240 }),
-      signal: AbortSignal.timeout(255_000),
+      body: JSON.stringify({ code: browserCode, language: "node", timeout: 220 }),
+      signal: AbortSignal.timeout(235_000),
     });
     const interaction = await interactionResponse.json();
     // Release the Firecrawl browser session after its output has been captured.
